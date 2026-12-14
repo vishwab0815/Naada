@@ -31,6 +31,8 @@ const FULL = { scale: 1.18, dy: -28 };
 // Adaptive layers are 108dp with only the middle 72dp shown, so the mark is
 // smaller there: about 62% of the visible circle, inside the 66dp safe zone.
 const ADAPTIVE = { scale: 0.9, dy: -28 };
+// The mark on its own, filling its square, for use inside the app.
+const MARK = { scale: 1.75, dy: -28 };
 
 function defs(mono) {
   const c = GEO.crescent;
@@ -86,6 +88,7 @@ const ICONS = {
   'android-icon-monochrome.png': [svg({ place: ADAPTIVE, mono: true }), 1024, true],
   'splash-icon.png': [svg({ place: FULL }), 1024, true],
   'favicon.png': [svg({ background: true, place: FULL }), 48, false],
+  'mark.png': [svg({ place: MARK }), 512, true],
 };
 
 async function main() {

@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LAYOUT_NAME } from '../carnatic/layouts';
+import { layoutLabel } from '../carnatic/layouts';
 import { MELA_NAMES } from '../carnatic/ragas';
 import { formatCents, KATTAI } from '../carnatic/shruti';
 import { NOTE_NAMES } from '../dsp/notes';
@@ -38,7 +38,7 @@ export function PracticeScreen() {
           <Pressable onPress={() => setShrutiOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Shruti and strings">
             <Text style={[styles.subtitle, fonts.numeric]}>
               Sa {NOTE_NAMES[shruti.pc]}
-              {shruti.cents ? ` ${formatCents(shruti.cents)}¢` : ''} · {KATTAI[shruti.pc]} kattai · {LAYOUT_NAME[settings.layout]}{' '}
+              {shruti.cents ? ` ${formatCents(shruti.cents)}¢` : ''} · {KATTAI[shruti.pc]} kattai · {layoutLabel(carnatic.plan)}{' '}
               <Text style={{ color: colors.accent }}>›</Text>
             </Text>
           </Pressable>
@@ -97,7 +97,7 @@ export function PracticeScreen() {
 
         <Card title="Fingerboard">
           <Hint>
-            Where each swara{raga ? ` of ${raga.name}` : ''} falls in first position with your {LAYOUT_NAME[settings.layout]} strings, thickest string on the
+            Where each swara{raga ? ` of ${raga.name}` : ''} falls in first position with your {layoutLabel(carnatic.plan)} strings, thickest string on the
             left. Gaps shrink as you go up the string. The note you play lights up.
           </Hint>
           <FingerboardMap

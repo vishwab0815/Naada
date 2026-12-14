@@ -3,7 +3,7 @@
     "name": "Naada",
     "slug": "naada",
     "scheme": "naada",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -53,7 +53,29 @@
       ],
       "expo-dev-client",
       "expo-asset",
-      "expo-router"
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-keep class expo.modules.gl.** { *; }"
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0806",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 230,
+          "dark": {
+            "backgroundColor": "#0B0806",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {

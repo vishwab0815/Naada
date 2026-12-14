@@ -50,7 +50,7 @@ export function SettingsSheet({ visible, onClose, onOpenShruti }: Props) {
             <Pressable onPress={onOpenShruti} style={styles.linkRow} accessibilityRole="button">
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>Shruti & strings</Text>
-                <Text style={styles.hint}>Sa, Pa–Sa–Pa–Sa or Sa–Pa–Sa–Pa, swara script, presets</Text>
+                <Text style={styles.hint}>Sa, the note of each of your four strings, swara script, presets</Text>
               </View>
               <Text style={styles.linkArrow}>›</Text>
             </Pressable>
@@ -78,14 +78,14 @@ export function SettingsSheet({ visible, onClose, onOpenShruti }: Props) {
             title="Intervals"
             hint={
               settings.temperament === 'pure'
-                ? 'Pure: beatless fifths between strings (Western G 195.56 · D 293.33 · E 660.00 Hz at A440) and just-intonation swaras in Carnatic mode.'
-                : 'Equal temperament — matches a piano, keyboard or harmonium exactly.'
+                ? 'Pure: beatless fifths between strings (Western G 195.56 · D 293.33 · E 660.00 Hz at A440) and just-intonation swaras in Carnatic mode — a few cents away from a chromatic tuner.'
+                : 'Equal temperament: every string and note is exactly where a chromatic tuner, piano or harmonium puts it. The Chromatic tab always uses this.'
             }
           >
             <Segmented<Temperament>
               options={[
+                { value: 'equal', label: 'Equal (chromatic)' },
                 { value: 'pure', label: 'Pure / just' },
-                { value: 'equal', label: 'Equal (keyboard)' },
               ]}
               value={settings.temperament}
               onChange={(temperament) => update({ temperament })}

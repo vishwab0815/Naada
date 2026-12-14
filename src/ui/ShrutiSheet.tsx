@@ -2,7 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMicEngine } from '../audio/engine';
-import { LAYOUT_NAME, planLayout, tensionAdvice, type CarnaticLayout, type LayoutPlan } from '../carnatic/layouts';
+import {
+  CUSTOM_MIDI_MAX,
+  CUSTOM_MIDI_MIN,
+  isValidCustomStrings,
+  LAYOUT_NAME,
+  planLayout,
+  stringNotesLabel,
+  tensionAdvice,
+  type CarnaticLayout,
+  type LayoutPlan,
+  type LayoutString,
+} from '../carnatic/layouts';
 import { estimateShruti, formatCents, KATTAI, saFrequencyInOctave, type Shruti } from '../carnatic/shruti';
 import { SCRIPT_LABEL, type SwaraScript } from '../carnatic/swaras';
 import { NOTE_NAMES } from '../dsp/notes';
@@ -32,7 +43,7 @@ export function ShrutiSheet({ visible, onClose }: Props) {
   const { settings, update } = useSettings();
   const insets = useSafeAreaInsets();
   const engine = useMicEngine();
-  const { shruti, a4, temperament, layout, script } = settings;
+  const { shruti, a4, temperament, layout, script, customStrings } = settings;
   const [listen, setListen] = useState<ListenState>({ kind: 'idle' });
   const cleanup = useRef<(() => void) | null>(null);
 
@@ -97,14 +108,38 @@ export function ShrutiSheet({ visible, onClose }: Props) {
   const plans: Record<CarnaticLayout, LayoutPlan> = {
     'pa-sa': planLayout('pa-sa', shruti, a4, temperament),
     'sa-pa': planLayout('sa-pa', shruti, a4, temperament),
+    custom: planLayout('custom', shruti, a4, temperament, customStrings),
   };
   const gentler: CarnaticLayout = plans['pa-sa'].risk < plans['sa-pa'].risk ? 'pa-sa' : 'sa-pa';
+  const setCustom = (notes: number[]) => update({ customStrings: notes, layout: 'custom', selectedString: 'auto' });
 
-  const presetName = `${NOTE_NAMES[shruti.pc]}${shruti.cents ? ` ${formatCents(shruti.cents)}¢` : ''} · ${LAYOUT_NAME[layout]}${a4 !== 440 ? ` · A${a4}` : ''}`;
+  const layoutText = layout === 'custom' ? stringNotesLabel(customStrings) : LAYOUT_NAME[layout];
+  const presetName = `${NOTE_NAMES[shruti.pc]}${shruti.cents ? ` ${formatCents(shruti.cents)}¢` : ''} · ${layoutText}${a4 !== 440 ? ` · A${a4}` : ''}`;
   const savePreset = () => {
-    const preset: ShrutiPreset = { id: `p${Date.now()}`, name: presetName, shruti, layout, a4 };
+    const preset: ShrutiPreset = {
+      id: `p${Date.now()}`,
+      name: presetName,
+      shruti,
+      layout,
+      a4,
+      ...(layout === 'custom' ? { strings: [...customStrings] } : {}),
+    };
     update({ presets: [preset, ...settings.presets.filter((p) => p.name !== presetName)].slice(0, 20) });
   };
+  const presetIsOn = (p: ShrutiPreset) =>
+    p.shruti.pc === shruti.pc &&
+    p.shruti.cents === shruti.cents &&
+    p.layout === layout &&
+    p.a4 === a4 &&
+    (layout !== 'custom' || (p.strings ?? []).join() === customStrings.join());
+  const applyPreset = (p: ShrutiPreset) =>
+    update({
+      shruti: p.shruti,
+      layout: p.layout === 'custom' && !isValidCustomStrings(p.strings) ? 'sa-pa' : p.layout,
+      a4: p.a4,
+      selectedString: 'auto',
+      ...(p.layout === 'custom' && isValidCustomStrings(p.strings) ? { customStrings: [...p.strings] } : {}),
+    });
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -179,8 +214,11 @@ export function ShrutiSheet({ visible, onClose }: Props) {
           {/* Layout */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>String tuning</Text>
-            <Hint>Read from the thickest string (the one called G) to the thinnest (E). Pick the card that matches how your teacher tunes.</Hint>
-            {(['pa-sa', 'sa-pa'] as const).map((l) => (
+            <Hint>
+              Read from the thickest string (the one called G) to the thinnest (E). Pick the card that matches how your strings are tuned, or set
+              each string yourself under Custom strings.
+            </Hint>
+            {(['sa-pa', 'pa-sa'] as const).map((l) => (
               <LayoutCard
                 key={l}
                 plan={plans[l]}
@@ -190,6 +228,14 @@ export function ShrutiSheet({ visible, onClose }: Props) {
                 onPress={() => update({ layout: l, selectedString: 'auto' })}
               />
             ))}
+            <CustomStringsCard
+              plan={plans.custom}
+              selected={layout === 'custom'}
+              script={script}
+              current={layout === 'custom' ? null : plans[layout]}
+              onSelect={() => update({ layout: 'custom', selectedString: 'auto' })}
+              onChange={setCustom}
+            />
           </View>
 
           {/* Script */}
@@ -207,16 +253,16 @@ export function ShrutiSheet({ visible, onClose }: Props) {
             <Text style={styles.sectionTitle}>Swara targets</Text>
             <Segmented<Temperament>
               options={[
+                { value: 'equal', label: 'Equal (chromatic)' },
                 { value: 'pure', label: 'Just (pure)' },
-                { value: 'equal', label: 'Equal (keyboard)' },
               ]}
               value={temperament}
               onChange={(t) => update({ temperament: t })}
             />
             <Hint>
               {temperament === 'pure'
-                ? 'Each swara is a pure interval from Sa or Pa, so it rings with the tambura (Ga₃ = 5/4, 14¢ below a keyboard). Pa is a beatless 3:2.'
-                : 'Swaras match a keyboard or harmonium exactly (100¢ steps).'}
+                ? 'Each swara is a pure interval from Sa or Pa, so it rings with the tambura (Ga₃ = 5/4, 14¢ below a keyboard). Pa is a beatless 3:2, about 2¢ above where a chromatic tuner puts it.'
+                : 'Strings and swaras sit exactly where a chromatic tuner, keyboard or harmonium puts them (100¢ steps).'}
             </Hint>
           </View>
 
@@ -228,8 +274,8 @@ export function ShrutiSheet({ visible, onClose }: Props) {
                 <Chip
                   key={p.id}
                   label={p.name}
-                  on={p.shruti.pc === shruti.pc && p.shruti.cents === shruti.cents && p.layout === layout && p.a4 === a4}
-                  onPress={() => update({ shruti: p.shruti, layout: p.layout, a4: p.a4, selectedString: 'auto' })}
+                  on={presetIsOn(p)}
+                  onPress={() => applyPreset(p)}
                   onLongPress={() => update({ presets: settings.presets.filter((x) => x.id !== p.id) })}
                   accessibilityLabel={`Preset ${p.name}. Long-press to delete.`}
                 />
@@ -276,15 +322,7 @@ function LayoutCard({ plan, selected, gentler, script, onPress }: {
             {s.note.name}
             {s.note.octave} · {s.frequency.toFixed(1)}
           </Text>
-          <Text
-            style={[
-              styles.change,
-              fonts.numeric,
-              s.tension === 'very-tight' ? { color: colors.off } : s.tension === 'tight' ? { color: colors.near } : null,
-            ]}
-          >
-            {Math.abs(s.semitoneChange) < 0.05 ? 'same' : `${s.semitoneChange > 0 ? '↑' : '↓'}${Math.abs(Math.round(s.semitoneChange * 10) / 10)}`}
-          </Text>
+          <TensionChange s={s} />
         </View>
       ))}
       {warnings.map((w) => (
@@ -293,6 +331,100 @@ function LayoutCard({ plan, selected, gentler, script, onPress }: {
         </Text>
       ))}
     </Pressable>
+  );
+}
+
+/** How far a string moves from its standard pitch, in semitones ("same", "↑2", "↓5"). */
+function TensionChange({ s }: { s: LayoutString }) {
+  return (
+    <Text
+      style={[
+        styles.change,
+        fonts.numeric,
+        s.tension === 'very-tight' ? { color: colors.off } : s.tension === 'tight' ? { color: colors.near } : null,
+      ]}
+    >
+      {Math.abs(s.semitoneChange) < 0.05 ? 'same' : `${s.semitoneChange > 0 ? '↑' : '↓'}${Math.abs(Math.round(s.semitoneChange * 10) / 10)}`}
+    </Text>
+  );
+}
+
+/** Any note on each string: − / + a semitone, long-press an octave. */
+function CustomStringsCard({ plan, selected, script, current, onSelect, onChange }: {
+  plan: LayoutPlan;
+  selected: boolean;
+  script: SwaraScript;
+  /** The Sa–Pa layout in use, to start from; null when custom is in use. */
+  current: LayoutPlan | null;
+  onSelect: () => void;
+  onChange: (notes: number[]) => void;
+}) {
+  const notes = plan.strings.map((s) => s.midi);
+  const step = (i: number, by: number) => {
+    const next = [...notes];
+    next[i] = Math.min(CUSTOM_MIDI_MAX, Math.max(CUSTOM_MIDI_MIN, next[i] + by));
+    onChange(next);
+  };
+  const warnings = plan.strings.map(tensionAdvice).filter((w): w is string => !!w);
+  return (
+    <View style={[styles.layoutCard, selected && styles.layoutCardOn]}>
+      <Pressable
+        onPress={onSelect}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={`Custom strings, ${stringNotesLabel(notes)}`}
+        style={styles.layoutHead}
+      >
+        <Text style={[styles.layoutName, selected && { color: colors.accent }]}>{LAYOUT_NAME.custom}</Text>
+        <Text style={[styles.badgeDim, fonts.numeric]}>{stringNotesLabel(notes)}</Text>
+      </Pressable>
+      {plan.strings.map((s, i) => (
+        <View key={s.id} style={styles.stringRow}>
+          <Text style={styles.stringId}>{i === 0 ? 'thick' : i === 3 ? 'thin' : ''}</Text>
+          <Text style={styles.customId}>{s.id}</Text>
+          <RoundButton
+            label="−"
+            size={32}
+            onPress={() => step(i, -1)}
+            onLongPress={() => step(i, -12)}
+            disabled={s.midi <= CUSTOM_MIDI_MIN}
+            accessibilityLabel={`${s.id} string a semitone lower`}
+          />
+          <View style={styles.customNote}>
+            <Text style={[styles.customNoteText, fonts.numeric]}>
+              {s.note.name}
+              {s.note.octave}
+            </Text>
+            <Text style={[styles.customHz, fonts.numeric]}>{s.frequency.toFixed(1)}</Text>
+          </View>
+          <RoundButton
+            label="+"
+            size={32}
+            onPress={() => step(i, 1)}
+            onLongPress={() => step(i, 12)}
+            disabled={s.midi >= CUSTOM_MIDI_MAX}
+            accessibilityLabel={`${s.id} string a semitone higher`}
+          />
+          <View style={styles.swaraCell}>
+            <SwaraText id={s.swara} sthayi={s.sthayi} script={script} size={17} />
+          </View>
+          <TensionChange s={s} />
+        </View>
+      ))}
+      <Text style={styles.tinyCenter}>Tap − / + for a semitone · long-press for an octave</Text>
+      {current ? (
+        <PillButton
+          label={`Start from ${LAYOUT_NAME[current.layout]} (${stringNotesLabel(current.strings.map((s) => s.midi))})`}
+          onPress={() => onChange(current.strings.map((s) => s.midi))}
+          style={styles.startFrom}
+        />
+      ) : null}
+      {warnings.map((w) => (
+        <Text key={w} style={styles.warn}>
+          {w}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -347,4 +479,10 @@ const styles = StyleSheet.create({
   note: { color: colors.text, fontSize: 13, flex: 1 },
   change: { color: colors.textDim, fontSize: 13, width: 48, textAlign: 'right' },
   warn: { color: colors.near, fontSize: 12, lineHeight: 17 },
+  badgeDim: { color: colors.textDim, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 },
+  customId: { color: colors.textDim, fontSize: 13, width: 18 },
+  customNote: { width: 62, alignItems: 'center' },
+  customNoteText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  customHz: { color: colors.textFaint, fontSize: 10.5 },
+  startFrom: { alignSelf: 'center', marginTop: 2 },
 });

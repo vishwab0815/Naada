@@ -10,6 +10,7 @@ import { JUST_CENTS, parseNotation, SWARA_SEMITONE, swaraLabel } from '../swaras
 import { COMMON_TALAS, findTala, SULADI_TALAS } from '../talas';
 
 const E: { pc: number; cents: number } = { pc: 4, cents: 0 };
+const D: { pc: number; cents: number } = { pc: 2, cents: 0 };
 const SA = 440 * Math.pow(2, -5 / 12); // E4 = 329.6276 Hz
 const semis = (ids: string[]) => ids.map((id) => SWARA_SEMITONE[id as keyof typeof SWARA_SEMITONE]);
 
@@ -114,6 +115,43 @@ describe('violin layouts', () => {
     expect(gentlerLayout(E, 440)).toBe('sa-pa');
     expect(gentlerLayout({ pc: 2, cents: 0 }, 440)).toBe('pa-sa');
   });
+
+  it('D shruti, Sa–Pa–Sa–Pa in equal temperament: A–D–A–D from the thinnest string, exactly where a chromatic tuner puts them', () => {
+    const p = planLayout('sa-pa', D, 440, 'equal');
+    expect(p.strings.map((s) => `${s.id}:${s.swara}${s.sthayi}:${s.note.name}${s.note.octave}`)).toEqual([
+      'G:S-1:D3', 'D:P-1:A3', 'A:S0:D4', 'E:P0:A4',
+    ]);
+    const hz = [146.8324, 220, 293.6648, 440];
+    p.strings.forEach((s, i) => expect(s.frequency).toBeCloseTo(hz[i], 3));
+    expect(p.strings.map((s) => s.midi)).toEqual([50, 57, 62, 69]);
+  });
+
+  it('custom strings that spell a Sa–Pa layout give exactly its targets', () => {
+    for (const intonation of ['pure', 'equal'] as const) {
+      const layout = planLayout('sa-pa', D, 440, intonation);
+      const custom = planLayout('custom', D, 440, intonation, [50, 57, 62, 69]);
+      expect(custom.madhyaSa).toBeCloseTo(layout.madhyaSa, 9);
+      custom.strings.forEach((s, i) => {
+        expect(s.frequency).toBeCloseTo(layout.strings[i].frequency, 9);
+        expect([s.swara, s.sthayi]).toEqual([layout.strings[i].swara, layout.strings[i].sthayi]);
+      });
+    }
+    const paSa = planLayout('custom', E, 440, 'pure', [59, 64, 71, 76]); // B3 E4 B4 E5
+    expect(paSa.madhyaSa).toBeCloseTo(SA, 6);
+    expect(paSa.strings.map((s) => `${s.swara}${s.sthayi}`)).toEqual(['P-1', 'S0', 'P0', 'S1']);
+  });
+
+  it('custom strings: any note, named as a swara from Sa, following Sa’s fine cents', () => {
+    // Standard G D A E with Sa = D: G3 is mandra Ma₁, D4 Sa, A4 Pa, E5 tara Ri₂.
+    const p = planLayout('custom', { pc: 2, cents: 10 }, 440, 'equal', [55, 62, 69, 76]);
+    expect(p.strings.map((s) => `${s.swara}${s.sthayi}`)).toEqual(['M1-1', 'S0', 'P0', 'R21']);
+    expect(centsBetween(p.madhyaSa, 293.6648)).toBeCloseTo(10, 3);
+    expect(centsBetween(p.strings[3].frequency, p.madhyaSa)).toBeCloseTo(1400, 6);
+    expect(p.strings.map((s) => s.semitoneChange)).toEqual([0.1, 0.1, 0.1, 0.1]);
+    // Damaged notes fall back to standard tuning.
+    const bad = planLayout('custom', D, 440, 'equal', [55, 62, 69]);
+    expect(bad.strings.map((s) => s.midi)).toEqual([55, 62, 69, 76]);
+  });
 });
 
 describe('Carnatic tuner targets (the pinned-string fix)', () => {
@@ -162,6 +200,49 @@ describe('Carnatic tuner targets (the pinned-string fix)', () => {
   it('sthayi follows octaves (tara Sa wraps upward)', () => {
     const t = resolveTarget(SA * 2 * Math.pow(2, -20 / 1200) * 2, base);
     expect(t.swara).toMatchObject({ id: 'S', sthayi: 2 });
+  });
+});
+
+describe('A–D–A–D strings read like a chromatic tuner', () => {
+  const mine: TargetSettings = {
+    mode: 'carnatic', a4: 440, temperament: 'equal', selectedString: 'auto',
+    shruti: D, layout: 'sa-pa', ragaId: null,
+  };
+  const chromatic: TargetSettings = { ...mine, mode: 'chromatic' };
+  const at = (hz: number, cents: number) => hz * Math.pow(2, cents / 1200);
+
+  it('each open string matches, with the same cents a chromatic tuner shows', () => {
+    const cases = [
+      { hz: 146.8324, id: 'G', swara: { id: 'S', sthayi: -1 }, note: 'D3' },
+      { hz: 220, id: 'D', swara: { id: 'P', sthayi: -1 }, note: 'A3' },
+      { hz: 293.6648, id: 'A', swara: { id: 'S', sthayi: 0 }, note: 'D4' },
+      { hz: 440, id: 'E', swara: { id: 'P', sthayi: 0 }, note: 'A4' },
+    ];
+    for (const c of cases) {
+      for (const off of [-23.4, -0.3, 0, 2.5, 41]) {
+        const t = resolveTarget(at(c.hz, off), mine);
+        const ch = resolveTarget(at(c.hz, off), chromatic);
+        expect(t.stringId, c.note).toBe(c.id);
+        expect(t.swara).toMatchObject(c.swara);
+        expect(`${ch.name}${ch.octave}`).toBe(c.note);
+        expect(t.cents).toBeCloseTo(ch.cents, 2);
+        expect(ch.cents).toBeCloseTo(off, 2);
+      }
+    }
+  });
+
+  it('A = 440.00 Hz is in tune (0.0¢), not +2¢ as with just intonation', () => {
+    expect(resolveTarget(440, mine).cents).toBeCloseTo(0, 6);
+    expect(resolveTarget(440, { ...mine, temperament: 'pure' }).cents).toBeCloseTo(-1.96, 2);
+  });
+
+  it('custom strings are what the tuner matches', () => {
+    const custom: TargetSettings = { ...mine, layout: 'custom', customStrings: [55, 62, 69, 76] };
+    const g = resolveTarget(440 * Math.pow(2, -14 / 12), custom); // G3 = 195.998 Hz
+    expect(g.stringId).toBe('G');
+    expect(g.swara).toMatchObject({ id: 'M1', sthayi: -1 });
+    expect(g.cents).toBeCloseTo(0, 6);
+    expect(resolveTarget(659.2551, custom)).toMatchObject({ stringId: 'E', name: 'E', octave: 5 });
   });
 });
 

@@ -7,7 +7,7 @@ import { tala, tambura } from '../audio/players';
 import { recordingStore } from '../audio/recordings';
 import { TakeRecorder } from '../audio/takes';
 import { buildTimeline, findExercise, type Timeline } from '../carnatic/exercises';
-import { LAYOUT_NAME } from '../carnatic/layouts';
+import { layoutLabel } from '../carnatic/layouts';
 import { findRaga } from '../carnatic/ragas';
 import { scoreExercise, type ExerciseReport, type PitchSample } from '../carnatic/scoring';
 import { KALAM_SUBDIVISIONS, type Kalam } from '../carnatic/talas';
@@ -307,7 +307,7 @@ export function LessonScreen() {
               </View>
               <Hint>
                 Sa = {sa.name}
-                {sa.octave} ({madhyaSa.toFixed(1)} Hz) · {LAYOUT_NAME[plan.layout]}. Headphones give the cleanest scoring: the microphone then hears only your violin.
+                {sa.octave} ({madhyaSa.toFixed(1)} Hz) · {layoutLabel(plan)}. Headphones give the cleanest scoring: the microphone then hears only your violin.
               </Hint>
               {!settings.recordingEnabled ? <Hint>To keep recordings of lessons, allow recording on the Takes tab.</Hint> : null}
             </Card>

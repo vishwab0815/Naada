@@ -53,6 +53,8 @@ export interface TargetSettings {
   selectedString: string;
   shruti?: Shruti;
   layout?: CarnaticLayout;
+  /** Notes of the custom layout, thickest string first. */
+  customStrings?: readonly number[];
   ragaId?: string | null;
 }
 
@@ -105,7 +107,13 @@ export interface TuningContext {
 export function tuningContext(settings: TargetSettings): TuningContext {
   const naming = swaraNaming(findRaga(settings.ragaId));
   if (settings.mode === 'carnatic') {
-    const plan = planLayout(settings.layout ?? 'pa-sa', settings.shruti ?? DEFAULT_SHRUTI, settings.a4, settings.temperament);
+    const plan = planLayout(
+      settings.layout ?? 'pa-sa',
+      settings.shruti ?? DEFAULT_SHRUTI,
+      settings.a4,
+      settings.temperament,
+      settings.customStrings,
+    );
     return {
       mode: settings.mode,
       a4: settings.a4,

@@ -4,6 +4,7 @@ import { Component, Suspense, useCallback, useEffect, useMemo, useState, type Re
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LoadingMark } from '../ui/LoadingMark';
 import { colors } from '../ui/theme';
 import { MODEL_SOURCE, TEXTURE_NAMES, TEXTURE_SOURCES } from './assets';
 import { fingerInstruction, type Fingering } from './fingering';
@@ -83,7 +84,7 @@ export default function Violin3DView(props: Violin3DViewProps) {
         <Text style={[styles.title, { color: guidance || fingering ? color : colors.text }]}>{text.title}</Text>
         <Text style={styles.detail}>{text.detail}</Text>
       </View>
-      {!ready ? <Text style={styles.loading}>Loading violin…</Text> : null}
+      {!ready ? <LoadingMark label="Loading violin…" /> : null}
     </View>
   );
 }

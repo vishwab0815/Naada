@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { SwaraScript } from '../carnatic/swaras';
+import { SWARA_FULL_NAME, type SwaraScript } from '../carnatic/swaras';
 import type { StringTarget } from '../tuner/tunings';
 import { SwaraText } from './SwaraText';
 import { colors, fonts } from './theme';
@@ -16,9 +16,9 @@ interface Props {
 }
 
 /**
- * AUTO plus one button per string, thickest (G) first. In Carnatic mode a
- * button shows the string's swara, with the physical string and its target
- * pitch underneath, so the layout can never be misread.
+ * AUTO plus one button per string, thickest first. In Carnatic mode a button
+ * shows the string's swara, with the note it is tuned to and its target pitch
+ * underneath, so the tuning can never be misread.
  */
 export const StringSelector = memo(function StringSelector(p: Props) {
   return (
@@ -42,7 +42,7 @@ export const StringSelector = memo(function StringSelector(p: Props) {
               key={s.id}
               onPress={() => p.onSelect(pinned ? 'auto' : s.id)}
               accessibilityRole="button"
-              accessibilityLabel={s.swara ? `${s.id} string, ${s.swara.id === 'S' ? 'Sa' : 'Pa'}` : `${s.id} string`}
+              accessibilityLabel={s.swara ? `${s.id} string, tuned to ${s.name}${s.octave}, ${SWARA_FULL_NAME[s.swara.id]}` : `${s.id} string`}
               accessibilityState={{ selected: pinned }}
               style={styles.item}
             >
@@ -54,7 +54,7 @@ export const StringSelector = memo(function StringSelector(p: Props) {
                 )}
               </View>
               <Text style={[styles.freq, fonts.numeric]}>
-                {s.swara ? `${s.id} · ` : ''}
+                {s.swara ? `${s.name}${s.octave} · ` : ''}
                 {s.frequency.toFixed(1)}
               </Text>
             </Pressable>

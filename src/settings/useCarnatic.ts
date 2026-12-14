@@ -21,11 +21,11 @@ export interface CarnaticContext {
  */
 export function useCarnatic(): CarnaticContext {
   const { settings } = useSettings();
-  const { layout, a4, temperament, ragaId } = settings;
+  const { layout, a4, temperament, ragaId, customStrings } = settings;
   const { pc, cents } = settings.shruti;
   return useMemo(() => {
-    const plan = planLayout(layout, { pc, cents }, a4, temperament);
+    const plan = planLayout(layout, { pc, cents }, a4, temperament, customStrings);
     const raga = findRaga(ragaId);
     return { plan, madhyaSa: plan.madhyaSa, raga, naming: swaraNaming(raga), intonation: temperament };
-  }, [layout, pc, cents, a4, temperament, ragaId]);
+  }, [layout, pc, cents, a4, temperament, ragaId, customStrings]);
 }

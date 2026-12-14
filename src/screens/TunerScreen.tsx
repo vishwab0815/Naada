@@ -5,7 +5,7 @@ import { useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMic } from '../audio/engine';
 import { referenceTone } from '../audio/referenceTone';
-import { LAYOUT_NAME } from '../carnatic/layouts';
+import { LAYOUT_NAME, stringNotesLabel } from '../carnatic/layouts';
 import { findRaga } from '../carnatic/ragas';
 import { formatCents as formatShruti, KATTAI } from '../carnatic/shruti';
 import { sthayiName, swaraLabel } from '../carnatic/swaras';
@@ -17,6 +17,7 @@ import { CentsGauge } from '../ui/CentsGauge';
 import { CompactReadout } from '../ui/CompactReadout';
 import { CubeIcon, GaugeIcon, GearIcon, MicIcon, SpeakerIcon } from '../ui/icons';
 import { LevelMeter } from '../ui/LevelMeter';
+import { LoadingMark } from '../ui/LoadingMark';
 import { NoteReadout } from '../ui/NoteReadout';
 import { Segmented } from '../ui/Segmented';
 import { SettingsSheet } from '../ui/SettingsSheet';
@@ -26,6 +27,7 @@ import { StrobeBand } from '../ui/StrobeBand';
 import { colors, fonts, noteColor, tuneColor } from '../ui/theme';
 import { fingerStops, type Fingering } from '../violin3d/fingering';
 import { hasFineTuner } from '../violin3d/guidance';
+import { CAN_SHOW_3D } from '../violin3d/support';
 import { useGuidance } from '../violin3d/useGuidance';
 
 // three.js is large: load the 3D view only when it is shown.
@@ -78,14 +80,24 @@ export function TunerScreen() {
         selectedString: settings.selectedString,
         shruti: settings.shruti,
         layout: settings.layout,
+        customStrings: settings.customStrings,
         ragaId: settings.ragaId,
       }),
-    [settings.mode, settings.a4, settings.temperament, settings.selectedString, settings.shruti, settings.layout, settings.ragaId],
+    [
+      settings.mode,
+      settings.a4,
+      settings.temperament,
+      settings.selectedString,
+      settings.shruti,
+      settings.layout,
+      settings.customStrings,
+      settings.ragaId,
+    ],
   );
-  // The other Carnatic layout, to notice when the strings are tuned that way.
+  // The other Sa–Pa layout, to notice when the strings are tuned that way.
   const otherCtx = useMemo(
     () =>
-      carnatic
+      carnatic && settings.layout !== 'custom'
         ? tuningContext({
             mode: 'carnatic',
             a4: settings.a4,
@@ -191,7 +203,7 @@ export function TunerScreen() {
   // ── 3D violin: which tool to turn and which way.
   const [gl3dFailed, setGl3dFailed] = useState(false);
   const on3dFailed = useCallback(() => setGl3dFailed(true), []);
-  const show3D = stringsMode && settings.view === 'violin3d' && !gl3dFailed;
+  const show3D = CAN_SHOW_3D && stringsMode && settings.view === 'violin3d' && !gl3dFailed;
   const guidance = useGuidance(target, pitch.live, settings.tolerance, locked, settings.fineTuners);
   const guideColor = target ? (locked ? colors.good : tuneColor(Math.abs(target.cents), settings.tolerance)) : colors.accent;
   const loudness = Math.max(0, Math.min(1, (pitch.db - minDb) / 30));
@@ -225,9 +237,13 @@ export function TunerScreen() {
         : 'Play a note';
 
   const raga = findRaga(settings.ragaId);
+  const layoutText = settings.layout === 'custom' ? stringNotesLabel(settings.customStrings) : LAYOUT_NAME[settings.layout];
+  const a4Text = `A4 = ${settings.a4 % 1 ? settings.a4.toFixed(1) : settings.a4} Hz`;
   const subtitle = carnatic
-    ? `Sa ${NOTE_NAMES[settings.shruti.pc]}${settings.shruti.cents ? ` ${formatShruti(settings.shruti.cents)}¢` : ''} · ${KATTAI[settings.shruti.pc]} kattai · ${LAYOUT_NAME[settings.layout]}${raga ? ` · ${raga.name}` : ''}`
-    : `A4 = ${settings.a4 % 1 ? settings.a4.toFixed(1) : settings.a4} Hz · ${settings.temperament === 'pure' ? 'Pure fifths' : 'Equal temperament'}`;
+    ? `Sa ${NOTE_NAMES[settings.shruti.pc]}${settings.shruti.cents ? ` ${formatShruti(settings.shruti.cents)}¢` : ''} · ${KATTAI[settings.shruti.pc]} kattai · ${layoutText}${raga ? ` · ${raga.name}` : ''}`
+    : settings.mode === 'chromatic'
+      ? `${a4Text} · Equal temperament`
+      : `${a4Text} · ${settings.temperament === 'pure' ? 'Pure fifths' : 'Equal temperament'}`;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -255,7 +271,7 @@ export function TunerScreen() {
           >
             <MicIcon color={listening ? colors.bg : colors.textDim} size={19} />
           </Pressable>
-          {stringsMode ? (
+          {stringsMode && CAN_SHOW_3D ? (
             <Pressable
               onPress={() => update({ view: settings.view === 'violin3d' ? 'gauge' : 'violin3d' })}
               style={styles.iconBtn}
@@ -295,7 +311,13 @@ export function TunerScreen() {
           <>
             <View style={[styles.stage, { width: stageWidth }]}>
               <Fallback3D onError={on3dFailed}>
-                <Suspense fallback={<View style={styles.stageFallback} />}>
+                <Suspense
+                  fallback={
+                    <View style={styles.stageFallback}>
+                      <LoadingMark label="Loading violin…" />
+                    </View>
+                  }
+                >
                   <Violin3DView
                     guidance={guidance}
                     idleString={pinned?.id ?? null}
